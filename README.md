@@ -466,3 +466,4 @@ printf "\n# manual drift test\n" >> /opt/homebrew/etc/nginx/servers/puppet_8081.
 
 This project demonstrates a practical, conflict-free integration of **Ansible** and **Puppet/OpenVox** on macOS Apple Silicon using a single Homebrew Nginx instance. Ansible provides repeatable deployment and CLI health auditing for the primary site on port `8080`, Puppet provides declarative virtual host management with isolated pre-commit validation and drift remediation on port `8081`, and the lightweight Python 3 standard-library dashboard on `127.0.0.1:8090` delivers real-time visibility into Nginx process liveness and endpoint health without cloud or container overhead.
 
+Deployment Link:https://automated-web-server-monitoring.vercel.app/
