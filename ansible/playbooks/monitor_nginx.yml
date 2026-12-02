@@ -1,0 +1,122 @@
+---
+- name: Monitor local Nginx web server health on macOS
+  hosts: webservers
+  gather_facts: false
+
+  vars:
+    brew_prefix: /opt/homebrew
+    nginx_bin: "{{ brew_prefix }}/bin/nginx"
+    nginx_pid_file: "{{ brew_prefix }}/var/run/nginx.pid"
+    nginx_error_log: "{{ brew_prefix }}/var/log/nginx/error.log"
+    nginx_port: 8080
+    project_root: "{{ (playbook_dir + '/../..') | realpath }}"
+    health_log_file: "{{ project_root }}/logs/nginx_health.log"
+
+  tasks:
+    - name: Check Nginx binary exists
+      ansible.builtin.stat:
+        path: "{{ nginx_bin }}"
+      register: nginx_bin_stat
+
+    - name: Assert Nginx binary is present
+      ansible.builtin.assert:
+        that:
+          - nginx_bin_stat.stat.exists
+          - nginx_bin_stat.stat.executable
+        fail_msg: "Nginx binary not found at {{ nginx_bin }}"
+
+    - name: Check Nginx version
+      ansible.builtin.command: "{{ nginx_bin }} -v"
+      register: nginx_ver
+      changed_when: false
+      check_mode: false
+
+    - name: Validate active Nginx configuration syntax
+      ansible.builtin.command: "{{ nginx_bin }} -t"
+      register: nginx_syntax
+      changed_when: false
+      check_mode: false
+
+    - name: Check Nginx master PID is alive
+      ansible.builtin.shell: >
+        test -s {{ nginx_pid_file }} && pid=$(cat {{ nginx_pid_file }}) && kill -0 "$pid" && echo "$pid"
+      register: nginx_pid_status
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Assert Nginx process is running
+      ansible.builtin.assert:
+        that: nginx_pid_status.rc == 0
+        fail_msg: "Nginx process is not running (PID file {{ nginx_pid_file }} missing or stale)."
+
+    - name: Check TCP port 8080 is listening
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ nginx_port }}"
+        state: started
+        timeout: 5
+
+    - name: Check HTTP response on http://localhost:8080/
+      ansible.builtin.uri:
+        url: "http://localhost:{{ nginx_port }}/"
+        status_code: 200
+        timeout: 5
+      register: http_root
+
+    - name: Check optional /health endpoint
+      ansible.builtin.uri:
+        url: "http://localhost:{{ nginx_port }}/health"
+        status_code: 200
+        return_content: true
+        timeout: 5
+      register: http_health
+      failed_when: false
+
+    - name: Check optional /nginx_status endpoint
+      ansible.builtin.uri:
+        url: "http://localhost:{{ nginx_port }}/nginx_status"
+        status_code: 200
+        return_content: true
+        timeout: 5
+      register: http_stub
+      failed_when: false
+
+    - name: Read recent Nginx error log lines (if any)
+      ansible.builtin.command: tail -n 5 "{{ nginx_error_log }}"
+      register: error_tail
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Record timestamp for health check log
+      ansible.builtin.command: date "+%Y-%m-%d %H:%M:%S"
+      register: check_ts
+      changed_when: false
+      check_mode: false
+
+    - name: Append health check result to project logs
+      ansible.builtin.lineinfile:
+        path: "{{ health_log_file }}"
+        create: true
+        mode: "0644"
+        line: >-
+          [{{ check_ts.stdout | trim }}]
+          pid={{ nginx_pid_status.stdout | trim }}
+          root_http={{ http_root.status }}
+          health_http={{ http_health.status | default('N/A') }}
+          stub_http={{ http_stub.status | default('N/A') }}
+          config_test={{ 'OK' if nginx_syntax.rc == 0 else 'FAIL' }}
+      changed_when: false
+
+    - name: Display Nginx health summary
+      ansible.builtin.debug:
+        msg:
+          - "Nginx version     : {{ nginx_ver.stderr | trim }}"
+          - "Master PID        : {{ nginx_pid_status.stdout | trim }}"
+          - "Config test       : {{ 'OK' if nginx_syntax.rc == 0 else 'FAIL' }}"
+          - "Port {{ nginx_port }} HTTP /   : {{ http_root.status }}"
+          - "Endpoint /health  : {{ http_health.status | default('N/A') }} ({{ http_health.content | default('') | trim }})"
+          - "Endpoint /status  : {{ http_stub.status | default('N/A') }}"
+          - "Health log        : {{ health_log_file }}"
+          - "Recent error.log  : {{ error_tail.stdout_lines | default([]) }}"

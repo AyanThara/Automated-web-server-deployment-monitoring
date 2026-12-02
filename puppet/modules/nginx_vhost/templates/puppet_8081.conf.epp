@@ -1,0 +1,26 @@
+<%- |
+  String               $bind_address,
+  Integer[1024, 65535] $port,
+  String               $server_name,
+  String               $docroot,
+| -%>
+# Managed by Puppet (nginx_vhost module) - do not edit manually.
+server {
+    listen       <%= $bind_address %>:<%= $port %>;
+    server_name  <%= $server_name %>;
+
+    root          <%= $docroot %>;
+    index         index.html index.htm;
+    server_tokens off;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location = /health {
+        access_log off;
+        default_type text/plain;
+        return 200 "OK\n";
+    }
+}
+

@@ -1,0 +1,116 @@
+---
+- name: Deploy and configure local Nginx web server on macOS
+  hosts: webservers
+  gather_facts: false
+
+  vars:
+    brew_prefix: /opt/homebrew
+    nginx_bin: "{{ brew_prefix }}/bin/nginx"
+    nginx_conf_dir: "{{ brew_prefix }}/etc/nginx"
+    nginx_conf_path: "{{ nginx_conf_dir }}/nginx.conf"
+    nginx_web_root: "{{ brew_prefix }}/var/www/devops-automation"
+    nginx_log_dir: "{{ brew_prefix }}/var/log/nginx"
+    nginx_access_log: "{{ nginx_log_dir }}/access.log"
+    nginx_error_log: "{{ nginx_log_dir }}/error.log"
+    nginx_run_dir: "{{ brew_prefix }}/var/run"
+    nginx_pid_file: "{{ nginx_run_dir }}/nginx.pid"
+    nginx_port: 8080
+    nginx_worker_processes: 1
+    nginx_worker_connections: 1024
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.command: "{{ nginx_bin }} -s reload"
+      changed_when: true
+
+  tasks:
+    - name: Verify host OS is macOS
+      ansible.builtin.command: uname -s
+      register: host_os
+      changed_when: false
+      check_mode: false
+
+    - name: Assert macOS execution environment
+      ansible.builtin.assert:
+        that: host_os.stdout | trim == 'Darwin'
+        fail_msg: "This playbook supports local macOS execution only."
+
+    - name: Verify Nginx binary is already installed
+      ansible.builtin.stat:
+        path: "{{ nginx_bin }}"
+      register: nginx_bin_stat
+
+    - name: Stop if Nginx is not installed
+      ansible.builtin.assert:
+        that:
+          - nginx_bin_stat.stat.exists
+          - nginx_bin_stat.stat.executable
+        fail_msg: "Nginx was not found at {{ nginx_bin }}. Skipping installation as requested."
+
+    - name: Ensure Nginx web root, log, and run directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ nginx_web_root }}"
+        - "{{ nginx_log_dir }}"
+        - "{{ nginx_run_dir }}"
+        - "{{ nginx_conf_dir }}/servers"
+
+    - name: Deploy static project index page
+      ansible.builtin.copy:
+        src: ../files/index.html
+        dest: "{{ nginx_web_root }}/index.html"
+        mode: "0644"
+
+    - name: Render and validate Nginx configuration
+      ansible.builtin.template:
+        src: ../templates/nginx.conf.j2
+        dest: "{{ nginx_conf_path }}"
+        mode: "0644"
+        backup: true
+        validate: "{{ nginx_bin }} -t -c %s"
+      notify: Reload Nginx
+
+    - name: Check if Nginx master process is already running
+      ansible.builtin.shell: >
+        test -s {{ nginx_pid_file }} && kill -0 "$(cat {{ nginx_pid_file }})"
+      register: nginx_pid_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Start Nginx if it is not running
+      ansible.builtin.command: "{{ nginx_bin }}"
+      when: nginx_pid_check.rc != 0
+      changed_when: true
+
+    - name: Flush pending Nginx reload handler
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify Nginx serves root page on port 8080
+      ansible.builtin.uri:
+        url: "http://localhost:{{ nginx_port }}/"
+        status_code: 200
+      register: root_check
+      until: root_check.status == 200
+      retries: 5
+      delay: 1
+      when: not ansible_check_mode
+
+    - name: Verify Nginx /health endpoint on port 8080
+      ansible.builtin.uri:
+        url: "http://localhost:{{ nginx_port }}/health"
+        status_code: 200
+        return_content: true
+      register: health_check
+      failed_when: health_check.status != 200 or ('OK' not in health_check.content)
+      when: not ansible_check_mode
+
+    - name: Report deployment status
+      ansible.builtin.debug:
+        msg:
+          - "Nginx deployed and verified on http://localhost:{{ nginx_port }}"
+          - "Web root: {{ nginx_web_root }}"
+          - "Config  : {{ nginx_conf_path }}"

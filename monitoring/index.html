@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevOps Web Server Monitoring Dashboard</title>
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>Automated Web Server Deployment &amp; Monitoring System</h1>
+        <p class="subtitle">Local macOS Health Dashboard (127.0.0.1:8090) &bull; Auto-refresh every 10s</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="overall-badge" class="badge checking">CHECKING</span>
+        <button id="refresh-btn" type="button" class="refresh-btn">Refresh Now</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card nginx-card" aria-label="Nginx Process Status">
+      <div class="card-header">
+        <div>
+          <h2>Nginx Master Process</h2>
+          <p class="muted">PID File: <code>/opt/homebrew/var/run/nginx.pid</code></p>
+        </div>
+        <span id="nginx-badge" class="badge checking">CHECKING</span>
+      </div>
+      <dl class="meta-grid">
+        <div><dt>Master PID</dt><dd id="nginx-pid">-</dd></div>
+        <div><dt>Process Detail</dt><dd id="nginx-detail">-</dd></div>
+        <div><dt>Last Health Check</dt><dd id="last-checked">-</dd></div>
+      </dl>
+    </section>
+
+    <section class="servers-grid" aria-label="Managed Web Servers">
+      <article class="card server-card">
+        <div class="card-header">
+          <div>
+            <h2>Ansible Web Server</h2>
+            <p class="muted">Managed via Ansible &bull; Port 8080</p>
+          </div>
+          <span id="ansible-badge" class="badge checking">CHECKING</span>
+        </div>
+        <dl class="details-list">
+          <dt>Website URL</dt><dd><a href="http://localhost:8080/" target="_blank" rel="noreferrer">http://localhost:8080/</a></dd>
+          <dt>Homepage Status</dt><dd id="ansible-home">-</dd>
+          <dt>Health Endpoint</dt><dd id="ansible-health">-</dd>
+          <dt>Response Time</dt><dd id="ansible-ms">-</dd>
+          <dt>Successful Checks</dt><dd id="ansible-checks">-</dd>
+          <dt>Status Detail</dt><dd id="ansible-detail">-</dd>
+        </dl>
+      </article>
+
+      <article class="card server-card">
+        <div class="card-header">
+          <div>
+            <h2>Puppet Web Server</h2>
+            <p class="muted">Managed via OpenVox/Puppet &bull; Port 8081</p>
+          </div>
+          <span id="puppet-badge" class="badge checking">CHECKING</span>
+        </div>
+        <dl class="details-list">
+          <dt>Website URL</dt><dd><a href="http://127.0.0.1:8081/" target="_blank" rel="noreferrer">http://127.0.0.1:8081/</a></dd>
+          <dt>Homepage Status</dt><dd id="puppet-home">-</dd>
+          <dt>Health Endpoint</dt><dd id="puppet-health">-</dd>
+          <dt>Response Time</dt><dd id="puppet-ms">-</dd>
+          <dt>Successful Checks</dt><dd id="puppet-checks">-</dd>
+          <dt>Status Detail</dt><dd id="puppet-detail">-</dd>
+        </dl>
+      </article>
+    </section>
+
+    <section class="card history-card" aria-label="Recent Health Checks">
+      <div class="card-header">
+        <div>
+          <h2>Recent Health Checks</h2>
+          <p class="muted">Stores up to the last 20 checks in memory (resets when the monitoring process restarts).</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Checked At</th>
+              <th>Nginx Process</th>
+              <th>Ansible (:8080)</th>
+              <th>Puppet (:8081)</th>
+              <th>Latency (A / P)</th>
+            </tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
+
