@@ -11,7 +11,7 @@
     <div class="container topbar-inner">
       <div>
         <h1>Automated Web Server Deployment &amp; Monitoring System</h1>
-        <p class="subtitle">Local macOS Health Dashboard (127.0.0.1:8090) &bull; Auto-refresh every 10s</p>
+        <p id="header-subtitle" class="subtitle">Local macOS Health Dashboard (127.0.0.1:8090) &bull; Auto-refresh every 10s</p>
       </div>
       <div class="topbar-actions">
         <span id="overall-badge" class="badge checking">CHECKING</span>
@@ -21,6 +21,12 @@
   </header>
 
   <main class="container">
+    <section id="mode-banner" class="mode-banner hidden" aria-label="Presentation Mode Notice">
+      <strong>Presentation Mode (Static Public Preview):</strong>
+      Ansible (<code>:8080</code>), Puppet (<code>:8081</code>), Nginx, and the live Python monitoring backend (<code>127.0.0.1:8090</code>) run locally on macOS.
+      Metrics shown here are representative sample snapshots for demonstration on Vercel rather than live localhost probes.
+    </section>
+
     <section class="card nginx-card" aria-label="Nginx Process Status">
       <div class="card-header">
         <div>

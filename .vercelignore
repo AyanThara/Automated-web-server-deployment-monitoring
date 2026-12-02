@@ -1,0 +1,9 @@
+ansible/
+puppet/
+logs/
+README.md
+.git/
+.gitignore
+monitoring/monitor_server.py
+monitoring/__pycache__/
+
